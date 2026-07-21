@@ -57,7 +57,7 @@ export function syncDocument<T>(
     }
   }, (error) => {
     console.error(`Error syncing document ${collectionName}/${docId}:`, error);
-    callback(defaultValue);
+    // Do not call callback(defaultValue) here to prevent overwriting existing local state/localStorage with defaults on transient network errors
   });
 }
 
@@ -102,7 +102,7 @@ export function syncCollection<T>(
     }
   }, (error) => {
     console.error(`Error syncing collection ${collectionName}:`, error);
-    callback(defaultValues);
+    // Do not call callback(defaultValues) here to prevent overwriting existing local state/localStorage with defaults on transient network errors
   });
 }
 
