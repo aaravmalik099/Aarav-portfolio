@@ -1,12 +1,14 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import { 
   initializeFirestore, 
+  getFirestore,
   doc, 
   collection, 
   onSnapshot, 
   setDoc, 
   getDoc,
   getDocs,
+  getDocFromServer,
   deleteDoc, 
   addDoc, 
   query, 
@@ -15,20 +17,71 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-// Initialize Firebase
-const app = initializeApp({
+// Initialize Firebase safely
+const app = getApps().length === 0 ? initializeApp({
   apiKey: firebaseConfig.apiKey,
   authDomain: firebaseConfig.authDomain,
   projectId: firebaseConfig.projectId,
   storageBucket: firebaseConfig.storageBucket,
   messagingSenderId: firebaseConfig.messagingSenderId,
   appId: firebaseConfig.appId
-});
+}) : getApp();
 
 // Initialize Firestore with specific database ID and enable long-polling for iframe/proxy compatibility
-export const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true
-}, firebaseConfig.firestoreDatabaseId || '(default)');
+let dbInstance;
+try {
+  dbInstance = initializeFirestore(app, {
+    experimentalForceLongPolling: true
+  }, firebaseConfig.firestoreDatabaseId || '(default)');
+} catch (e) {
+  dbInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
+}
+
+export const db = dbInstance;
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+  };
+}
+
+export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: null,
+      email: null,
+    },
+    operationType,
+    path
+  };
+  console.error('Firestore Error Details: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+// Test Connection on Boot
+export async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'portfolio', 'personal_info'));
+    console.log('Firestore connection verified successfully.');
+  } catch (error) {
+    console.error('Firestore connection verification failed:', error);
+  }
+}
+testConnection();
 
 /**
  * Real-time listener for a Firestore document.
@@ -57,7 +110,7 @@ export function syncDocument<T>(
     }
   }, (error) => {
     console.error(`Error syncing document ${collectionName}/${docId}:`, error);
-    // Do not call callback(defaultValue) here to prevent overwriting existing local state/localStorage with defaults on transient network errors
+    handleFirestoreError(error, OperationType.GET, `${collectionName}/${docId}`);
   });
 }
 
@@ -102,7 +155,7 @@ export function syncCollection<T>(
     }
   }, (error) => {
     console.error(`Error syncing collection ${collectionName}:`, error);
-    // Do not call callback(defaultValues) here to prevent overwriting existing local state/localStorage with defaults on transient network errors
+    handleFirestoreError(error, OperationType.LIST, collectionName);
   });
 }
 
@@ -110,8 +163,12 @@ export function syncCollection<T>(
  * Saves or updates a document.
  */
 export async function saveDocument(collectionName: string, docId: string, data: any): Promise<void> {
-  const docRef = doc(db, collectionName, docId);
-  await setDoc(docRef, data, { merge: true });
+  try {
+    const docRef = doc(db, collectionName, docId);
+    await setDoc(docRef, data, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${collectionName}/${docId}`);
+  }
 }
 
 /**
@@ -119,16 +176,24 @@ export async function saveDocument(collectionName: string, docId: string, data: 
  */
 export async function saveCollectionItem(collectionName: string, item: { id: string; [key: string]: any }): Promise<void> {
   const { id, ...data } = item;
-  const docRef = doc(db, collectionName, id);
-  await setDoc(docRef, data, { merge: true });
+  try {
+    const docRef = doc(db, collectionName, id);
+    await setDoc(docRef, data, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${collectionName}/${id}`);
+  }
 }
 
 /**
  * Deletes an item from a collection.
  */
 export async function deleteCollectionItem(collectionName: string, id: string): Promise<void> {
-  const docRef = doc(db, collectionName, id);
-  await deleteDoc(docRef);
+  try {
+    const docRef = doc(db, collectionName, id);
+    await deleteDoc(docRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${collectionName}/${id}`);
+  }
 }
 
 /**
@@ -136,9 +201,13 @@ export async function deleteCollectionItem(collectionName: string, id: string): 
  */
 export async function addMessage(message: { name: string; email: string; message: string }): Promise<void> {
   const collectionRef = collection(db, 'messages');
-  await addDoc(collectionRef, {
-    ...message,
-    timestamp: new Date().toISOString(),
-    createdAt: serverTimestamp()
-  });
+  try {
+    await addDoc(collectionRef, {
+      ...message,
+      timestamp: new Date().toISOString(),
+      createdAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'messages');
+  }
 }

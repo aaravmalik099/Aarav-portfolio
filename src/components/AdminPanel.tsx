@@ -365,7 +365,7 @@ export default function AdminPanel({
     reader.readAsDataURL(file);
   };
 
-  const handleSaveAboutMatrix = (e: React.FormEvent) => {
+  const handleSaveAboutMatrix = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const updatedProfile = {
@@ -416,10 +416,15 @@ export default function AdminPanel({
       skillMatrixMusic: Number(aboutMatrixForm.skillMatrixMusic),
     };
 
-    setPersonalInfo(updatedProfile);
-    localStorage.setItem('aarav_personalInfo', JSON.stringify(updatedProfile));
-    saveDocument('portfolio', 'personal_info', updatedProfile);
-    showToast('ABOUT TAB & SKILLS MATRIX UPDATED!', 'success');
+    try {
+      await saveDocument('portfolio', 'personal_info', updatedProfile);
+      setPersonalInfo(updatedProfile);
+      localStorage.setItem('aarav_personalInfo', JSON.stringify(updatedProfile));
+      showToast('ABOUT TAB & SKILLS MATRIX UPDATED!', 'success');
+    } catch (err: any) {
+      console.error('Error saving about matrix:', err);
+      showToast(`SAVE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
   const handleLogin = (e: React.FormEvent) => {
@@ -434,7 +439,7 @@ export default function AdminPanel({
     }
   };
 
-  const handleAddProject = (e: React.FormEvent) => {
+  const handleAddProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectForm.title || !projectForm.description) return;
 
@@ -454,45 +459,55 @@ export default function AdminPanel({
     };
 
     let updated;
-    if (projects.some(p => p.id === newProject.id)) {
+    const isEditing = projects.some(p => p.id === newProject.id);
+    if (isEditing) {
       updated = projects.map(p => p.id === newProject.id ? newProject : p);
-      showToast('PROJECT REPOSITORY UPDATED', 'success');
     } else {
       updated = [newProject, ...projects];
-      showToast('PROJECT REGISTERED SUCCESSFULLY', 'success');
     }
     
-    setProjects(updated);
-    localStorage.setItem('aarav_projects', JSON.stringify(updated));
-    saveCollectionItem('projects', newProject);
+    try {
+      await saveCollectionItem('projects', newProject);
+      setProjects(updated);
+      localStorage.setItem('aarav_projects', JSON.stringify(updated));
+      showToast(isEditing ? 'PROJECT REPOSITORY UPDATED' : 'PROJECT REGISTERED SUCCESSFULLY', 'success');
 
-    // Reset Form
-    setProjectForm({
-      id: '',
-      title: '',
-      description: '',
-      category: 'AI',
-      tags: [],
-      image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=800',
-      liveUrl: '',
-      audioUrl: '',
-      isFeatured: false,
-      isLive: true,
-      fileUrl: '',
-      fileName: '',
-    });
-    setInputTagString('');
+      // Reset Form on success
+      setProjectForm({
+        id: '',
+        title: '',
+        description: '',
+        category: 'AI',
+        tags: [],
+        image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&q=80&w=800',
+        liveUrl: '',
+        audioUrl: '',
+        isFeatured: false,
+        isLive: true,
+        fileUrl: '',
+        fileName: '',
+      });
+      setInputTagString('');
+    } catch (err: any) {
+      console.error('Error adding/updating project:', err);
+      showToast(`SYNC FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleDeleteProject = (id: string) => {
+  const handleDeleteProject = async (id: string) => {
     const updated = projects.filter((p) => p.id !== id);
-    setProjects(updated);
-    localStorage.setItem('aarav_projects', JSON.stringify(updated));
-    deleteCollectionItem('projects', id);
-    showToast('PROJECT REMOVED SUCCESSFULLY', 'success');
+    try {
+      await deleteCollectionItem('projects', id);
+      setProjects(updated);
+      localStorage.setItem('aarav_projects', JSON.stringify(updated));
+      showToast('PROJECT REMOVED SUCCESSFULLY', 'success');
+    } catch (err: any) {
+      console.error('Error deleting project:', err);
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleAddTimeline = (e: React.FormEvent) => {
+  const handleAddTimeline = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!timelineForm.title || !timelineForm.description) return;
 
@@ -508,39 +523,49 @@ export default function AdminPanel({
     };
 
     let updated;
-    if (timeline.some(t => t.id === newEvent.id)) {
+    const isEditing = timeline.some(t => t.id === newEvent.id);
+    if (isEditing) {
       updated = timeline.map(t => t.id === newEvent.id ? newEvent : t);
-      showToast('TIMELINE NODE UPDATED', 'success');
     } else {
       updated = [newEvent, ...timeline];
-      showToast('TIMELINE NODE SYNCED', 'success');
     }
     
-    setTimeline(updated);
-    localStorage.setItem('aarav_timeline', JSON.stringify(updated));
-    saveCollectionItem('timeline', newEvent);
+    try {
+      await saveCollectionItem('timeline', newEvent);
+      setTimeline(updated);
+      localStorage.setItem('aarav_timeline', JSON.stringify(updated));
+      showToast(isEditing ? 'TIMELINE NODE UPDATED' : 'TIMELINE NODE SYNCED', 'success');
 
-    setTimelineForm({
-      id: '',
-      year: '2025',
-      category: 'Project',
-      title: '',
-      subtitle: '',
-      description: '',
-      iconName: 'Code',
-      logoUrl: '',
-    });
+      setTimelineForm({
+        id: '',
+        year: '2025',
+        category: 'Project',
+        title: '',
+        subtitle: '',
+        description: '',
+        iconName: 'Code',
+        logoUrl: '',
+      });
+    } catch (err: any) {
+      console.error('Error adding/updating timeline:', err);
+      showToast(`SYNC FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleDeleteTimeline = (id: string) => {
+  const handleDeleteTimeline = async (id: string) => {
     const updated = timeline.filter((t) => t.id !== id);
-    setTimeline(updated);
-    localStorage.setItem('aarav_timeline', JSON.stringify(updated));
-    deleteCollectionItem('timeline', id);
-    showToast('TIMELINE NODE REMOVED', 'success');
+    try {
+      await deleteCollectionItem('timeline', id);
+      setTimeline(updated);
+      localStorage.setItem('aarav_timeline', JSON.stringify(updated));
+      showToast('TIMELINE NODE REMOVED', 'success');
+    } catch (err: any) {
+      console.error('Error deleting timeline node:', err);
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleAddSkill = (e: React.FormEvent) => {
+  const handleAddSkill = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!skillForm.name) return;
 
@@ -553,28 +578,39 @@ export default function AdminPanel({
 
     const filtered = skills.filter((s) => s.name.toLowerCase() !== newSkill.name.toLowerCase());
     const updated = [newSkill, ...filtered];
-    setSkills(updated);
-    localStorage.setItem('aarav_skills', JSON.stringify(updated));
-    saveCollectionItem('skills', { id: newSkill.name, ...newSkill });
-    showToast('SKILL REGISTRY SYNCHRONIZED', 'success');
+    
+    try {
+      await saveCollectionItem('skills', { id: newSkill.name, ...newSkill });
+      setSkills(updated);
+      localStorage.setItem('aarav_skills', JSON.stringify(updated));
+      showToast('SKILL REGISTRY SYNCHRONIZED', 'success');
 
-    setSkillForm({
-      name: '',
-      category: 'Web',
-      level: 80,
-      iconName: 'React',
-    });
+      setSkillForm({
+        name: '',
+        category: 'Web',
+        level: 80,
+        iconName: 'React',
+      });
+    } catch (err: any) {
+      console.error('Error adding skill:', err);
+      showToast(`SYNC FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleDeleteSkill = (name: string) => {
+  const handleDeleteSkill = async (name: string) => {
     const updated = skills.filter((s) => s.name !== name);
-    setSkills(updated);
-    localStorage.setItem('aarav_skills', JSON.stringify(updated));
-    deleteCollectionItem('skills', name);
-    showToast('SKILL REGISTRY TRUNCATED', 'success');
+    try {
+      await deleteCollectionItem('skills', name);
+      setSkills(updated);
+      localStorage.setItem('aarav_skills', JSON.stringify(updated));
+      showToast('SKILL REGISTRY TRUNCATED', 'success');
+    } catch (err: any) {
+      console.error('Error deleting skill:', err);
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleAddAchievement = (e: React.FormEvent) => {
+  const handleAddAchievement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!achievementForm.title || !achievementForm.description) return;
 
@@ -591,36 +627,46 @@ export default function AdminPanel({
     };
 
     let updated;
-    if (achievements.some(a => a.id === newAchievement.id)) {
+    const isEditing = achievements.some(a => a.id === newAchievement.id);
+    if (isEditing) {
       updated = achievements.map(a => a.id === newAchievement.id ? newAchievement : a);
-      showToast('ACHIEVEMENT DATA UPDATED', 'success');
     } else {
       updated = [newAchievement, ...achievements];
-      showToast('ACHIEVEMENT SAVED SUCCESSFULLY', 'success');
     }
     
-    setAchievements(updated);
-    localStorage.setItem('aarav_achievements', JSON.stringify(updated));
-    saveCollectionItem('achievements', newAchievement);
+    try {
+      await saveCollectionItem('achievements', newAchievement);
+      setAchievements(updated);
+      localStorage.setItem('aarav_achievements', JSON.stringify(updated));
+      showToast(isEditing ? 'ACHIEVEMENT DATA UPDATED' : 'ACHIEVEMENT SAVED SUCCESSFULLY', 'success');
 
-    setAchievementForm({
-      id: '',
-      title: '',
-      category: 'Award',
-      issuer: '',
-      year: '2024',
-      description: '',
-      iconName: 'Trophy',
-      imageUrl: '',
-    });
+      setAchievementForm({
+        id: '',
+        title: '',
+        category: 'Award',
+        issuer: '',
+        year: '2024',
+        description: '',
+        iconName: 'Trophy',
+        imageUrl: '',
+      });
+    } catch (err: any) {
+      console.error('Error adding/updating achievement:', err);
+      showToast(`SYNC FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleDeleteAchievement = (id: string) => {
+  const handleDeleteAchievement = async (id: string) => {
     const updated = achievements.filter((a) => a.id !== id);
-    setAchievements(updated);
-    localStorage.setItem('aarav_achievements', JSON.stringify(updated));
-    deleteCollectionItem('achievements', id);
-    showToast('ACHIEVEMENT TRUNCATED', 'success');
+    try {
+      await deleteCollectionItem('achievements', id);
+      setAchievements(updated);
+      localStorage.setItem('aarav_achievements', JSON.stringify(updated));
+      showToast('ACHIEVEMENT TRUNCATED', 'success');
+    } catch (err: any) {
+      console.error('Error deleting achievement:', err);
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
   const handleTrackAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -634,7 +680,7 @@ export default function AdminPanel({
     reader.readAsDataURL(file);
   };
 
-  const handleAddTrack = (e: React.FormEvent) => {
+  const handleAddTrack = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!trackForm.title || !trackForm.url) return;
 
@@ -647,36 +693,46 @@ export default function AdminPanel({
     };
 
     let updated;
-    if (tracks.some(t => t.id === newTrack.id)) {
+    const isEditing = tracks.some(t => t.id === newTrack.id);
+    if (isEditing) {
       updated = tracks.map(t => t.id === newTrack.id ? newTrack : t);
-      showToast('TRACK METADATA UPDATED', 'success');
     } else {
       updated = [...tracks, newTrack];
-      showToast('TRACK ADDED TO REPOSITORY', 'success');
     }
 
-    setTracks(updated);
-    localStorage.setItem('aarav_tracks', JSON.stringify(updated));
-    saveCollectionItem('tracks', newTrack);
+    try {
+      await saveCollectionItem('tracks', newTrack);
+      setTracks(updated);
+      localStorage.setItem('aarav_tracks', JSON.stringify(updated));
+      showToast(isEditing ? 'TRACK METADATA UPDATED' : 'TRACK ADDED TO REPOSITORY', 'success');
 
-    setTrackForm({
-      id: '',
-      title: '',
-      artist: '',
-      url: '',
-      duration: '3:00'
-    });
+      setTrackForm({
+        id: '',
+        title: '',
+        artist: '',
+        url: '',
+        duration: '3:00'
+      });
+    } catch (err: any) {
+      console.error('Error adding track:', err);
+      showToast(`SYNC FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleDeleteTrack = (id: string) => {
+  const handleDeleteTrack = async (id: string) => {
     const updated = tracks.filter((t) => t.id !== id);
-    setTracks(updated);
-    localStorage.setItem('aarav_tracks', JSON.stringify(updated));
-    deleteCollectionItem('tracks', id);
-    showToast('TRACK PURGED FROM SYSTEM', 'success');
+    try {
+      await deleteCollectionItem('tracks', id);
+      setTracks(updated);
+      localStorage.setItem('aarav_tracks', JSON.stringify(updated));
+      showToast('TRACK PURGED FROM SYSTEM', 'success');
+    } catch (err: any) {
+      console.error('Error deleting track:', err);
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const compiledStats = [
       { label: 'Projects Done', value: profileForm.statsProjectsValue, suffix: '+' },
@@ -702,14 +758,19 @@ export default function AdminPanel({
       stats: compiledStats
     };
 
-    setPersonalInfo(updatedProfile);
-    localStorage.setItem('aarav_personalInfo', JSON.stringify(updatedProfile));
-    saveDocument('portfolio', 'personal_info', updatedProfile);
-    showToast('PROFILE REPOSITORY DEPLOYED & LIVE!', 'success');
+    try {
+      await saveDocument('portfolio', 'personal_info', updatedProfile);
+      setPersonalInfo(updatedProfile);
+      localStorage.setItem('aarav_personalInfo', JSON.stringify(updatedProfile));
+      showToast('PROFILE REPOSITORY DEPLOYED & LIVE!', 'success');
+    } catch (err: any) {
+      console.error('Error saving profile:', err);
+      showToast(`SAVE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
   // Add Social Link Handler
-  const handleAddSocial = (e: React.FormEvent) => {
+  const handleAddSocial = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!socialForm.name || !socialForm.url) return;
 
@@ -725,34 +786,50 @@ export default function AdminPanel({
     // Filter duplicates of same platform name
     const filtered = socialLinks.filter((s) => s.name.toLowerCase() !== newSocial.name.toLowerCase());
     const updated = [...filtered, newSocial];
-    setSocialLinks(updated);
-    localStorage.setItem('aarav_socialLinks', JSON.stringify(updated));
-    saveDocument('portfolio', 'social_links', { list: updated });
-    showToast('SOCIAL NODE REGISTERED', 'success');
+    
+    try {
+      await saveDocument('portfolio', 'social_links', { list: updated });
+      setSocialLinks(updated);
+      localStorage.setItem('aarav_socialLinks', JSON.stringify(updated));
+      showToast('SOCIAL NODE REGISTERED', 'success');
 
-    setSocialForm({
-      name: 'GitHub',
-      url: '',
-      color: '#00E5FF',
-      glowColor: 'rgba(0, 229, 255, 0.45)',
-    });
+      setSocialForm({
+        name: 'GitHub',
+        url: '',
+        color: '#00E5FF',
+        glowColor: 'rgba(0, 229, 255, 0.45)',
+      });
+    } catch (err: any) {
+      console.error('Error adding social link:', err);
+      showToast(`SYNC FAILED: ${err.message || err}`, 'error');
+    }
   };
 
-  const handleDeleteSocial = (name: string) => {
+  const handleDeleteSocial = async (name: string) => {
     const updated = socialLinks.filter((s) => s.name !== name);
-    setSocialLinks(updated);
-    localStorage.setItem('aarav_socialLinks', JSON.stringify(updated));
-    saveDocument('portfolio', 'social_links', { list: updated });
-    showToast('SOCIAL NODE PURGED', 'success');
+    try {
+      await saveDocument('portfolio', 'social_links', { list: updated });
+      setSocialLinks(updated);
+      localStorage.setItem('aarav_socialLinks', JSON.stringify(updated));
+      showToast('SOCIAL NODE PURGED', 'success');
+    } catch (err: any) {
+      console.error('Error deleting social link:', err);
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
   // Delete message
-  const handleDeleteMessage = (id: string) => {
+  const handleDeleteMessage = async (id: string) => {
     const updated = messages.filter((m) => m.id !== id);
-    setMessages(updated);
-    localStorage.setItem('aarav_messages', JSON.stringify(updated));
-    deleteCollectionItem('messages', id);
-    showToast('MESSAGE REMOVED FROM INDEX', 'success');
+    try {
+      await deleteCollectionItem('messages', id);
+      setMessages(updated);
+      localStorage.setItem('aarav_messages', JSON.stringify(updated));
+      showToast('MESSAGE REMOVED FROM INDEX', 'success');
+    } catch (err: any) {
+      console.error('Error deleting message:', err);
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
   return (
