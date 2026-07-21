@@ -1,0 +1,125 @@
+{
+  "collections": {
+    "portfolio": {
+      "documents": {
+        "personal_info": {
+          "fields": {
+            "name": "string",
+            "subtitle": "string",
+            "bio": "string",
+            "resumeUrl": "string",
+            "resumeFileName": "string",
+            "avatarUrl": "string",
+            "logoUrl": "string",
+            "currentFocus": "string",
+            "interests": "string",
+            "stats": "array"
+          }
+        },
+        "visible_sections": {
+          "fields": {
+            "hero": "boolean",
+            "about": "boolean",
+            "skills": "boolean",
+            "projects": "boolean",
+            "timeline": "boolean",
+            "achievements": "boolean",
+            "contact": "boolean",
+            "musicPlayer": "boolean"
+          }
+        },
+        "social_links": {
+          "fields": {
+            "list": "array"
+          }
+        }
+      }
+    },
+    "projects": {
+      "documents": {
+        "id": {
+          "fields": {
+            "id": "string",
+            "title": "string",
+            "description": "string",
+            "image": "string",
+            "tags": "array",
+            "liveUrl": "string",
+            "githubUrl": "string",
+            "audioUrl": "string",
+            "createdAt": "timestamp"
+          }
+        }
+      }
+    },
+    "timeline": {
+      "documents": {
+        "id": {
+          "fields": {
+            "id": "string",
+            "year": "string",
+            "title": "string",
+            "company": "string",
+            "description": "string",
+            "icon": "string",
+            "createdAt": "timestamp"
+          }
+        }
+      }
+    },
+    "skills": {
+      "documents": {
+        "id": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "level": "number",
+            "category": "string",
+            "createdAt": "timestamp"
+          }
+        }
+      }
+    },
+    "achievements": {
+      "documents": {
+        "id": {
+          "fields": {
+            "id": "string",
+            "title": "string",
+            "description": "string",
+            "date": "string",
+            "icon": "string",
+            "createdAt": "timestamp"
+          }
+        }
+      }
+    },
+    "tracks": {
+      "documents": {
+        "id": {
+          "fields": {
+            "id": "string",
+            "title": "string",
+            "artist": "string",
+            "url": "string",
+            "duration": "string",
+            "createdAt": "timestamp"
+          }
+        }
+      }
+    },
+    "messages": {
+      "documents": {
+        "id": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "email": "string",
+            "message": "string",
+            "timestamp": "timestamp"
+          }
+        }
+      }
+    }
+  }
+}
