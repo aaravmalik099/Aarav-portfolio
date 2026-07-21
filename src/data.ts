@@ -146,5 +146,15 @@ export const portfolioData: PortfolioData = {
     { id: 'sl-2', name: 'LinkedIn', url: 'https://linkedin.com', iconName: 'Linkedin', color: '#0077b5', glowColor: 'rgba(0,119,181,0.4)' },
     { id: 'sl-3', name: 'Instagram', url: 'https://instagram.com', iconName: 'Instagram', color: '#e1306c', glowColor: 'rgba(225,48,108,0.4)' },
     { id: 'sl-4', name: 'X (Twitter)', url: 'https://x.com', iconName: 'Twitter', color: '#ffffff', glowColor: 'rgba(255,255,255,0.3)' }
+  ],
+  services: [
+    { id: 'svc-1', title: 'AI Integration & Agents', description: 'Integrating LLMs, prompt engineering, agentic workflows, and semantic search directly into your existing tools.', iconName: 'Brain' },
+    { id: 'svc-2', title: 'Full-Stack Web Applications', description: 'Building fast, robust, and responsive web platforms utilizing modern reactive frameworks and clean architectures.', iconName: 'Code' },
+    { id: 'svc-3', title: 'Workflow Automation', description: 'Connecting APIs, automating repetitive processes, and engineering background tasks to maximize business output.', iconName: 'Cpu' },
+    { id: 'svc-4', title: 'Creative Audio Engineering', description: 'Designing high-fidelity Web Audio interfaces, interactive music synthesizers, and immersive soundtrack integrations.', iconName: 'Music' }
+  ],
+  testimonials: [
+    { id: 'test-1', name: 'Sarah Jenkins', role: 'CTO', company: 'InvenTech', content: 'Aarav is an absolute marvel. He delivered a flawless full-stack AI integration that instantly automated 80% of our operations.', avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150' },
+    { id: 'test-2', name: 'Devon Patel', role: 'Creative Director', company: 'StudioNebula', content: 'His grasp of web aesthetics and interactive soundscapes is unmatched. He turned our simple site into an immersive experience.', avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150' }
   ]
 };

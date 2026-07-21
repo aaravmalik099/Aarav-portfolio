@@ -126,4 +126,30 @@ export interface PortfolioData {
   timeline: TimelineItem[];
   achievements: Achievement[];
   socialLinks: SocialLink[];
+  services: Service[];
+  testimonials: Testimonial[];
+}
+
+export interface Service {
+  id: string;
+  title: string;
+  description: string;
+  iconName: string;
+}
+
+export interface Testimonial {
+  id: string;
+  name: string;
+  role: string;
+  company: string;
+  content: string;
+  avatarUrl: string;
+}
+
+export interface ThemeSettings {
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  background: string;
+  themeName?: string;
 }

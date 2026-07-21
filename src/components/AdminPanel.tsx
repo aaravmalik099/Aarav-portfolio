@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Database, Eye, EyeOff, Lock, Plus, Save, Trash2, X, User, Globe, Mail, MessageSquare, Image as ImageIcon, FileText, CheckCircle, AlertCircle, Music, Download } from 'lucide-react';
-import { Achievement, Project, Skill, TimelineItem, SocialLink, Track } from '../types';
-import { saveDocument, saveCollectionItem, deleteCollectionItem, syncCollection } from '../lib/firebase';
+import { Database, Eye, EyeOff, Lock, Plus, Save, Trash2, X, User, Globe, Mail, MessageSquare, Image as ImageIcon, FileText, CheckCircle, AlertCircle, Music, Download, Palette, ShieldCheck } from 'lucide-react';
+import { Achievement, Project, Skill, TimelineItem, SocialLink, Track, Service, Testimonial, ThemeSettings } from '../types';
+import { saveDocument, saveCollectionItem, deleteCollectionItem, syncCollection, uploadFileToStorage, auth } from '../lib/firebase';
+import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, signInWithEmailAndPassword } from 'firebase/auth';
 
 interface AdminPanelProps {
   onClose: () => void;
@@ -22,6 +23,12 @@ interface AdminPanelProps {
   setTracks: React.Dispatch<React.SetStateAction<Track[]>>;
   visibleSections: any;
   setVisibleSections: React.Dispatch<React.SetStateAction<any>>;
+  services: Service[];
+  setServices: React.Dispatch<React.SetStateAction<Service[]>>;
+  testimonials: Testimonial[];
+  setTestimonials: React.Dispatch<React.SetStateAction<Testimonial[]>>;
+  theme: any;
+  setTheme: React.Dispatch<React.SetStateAction<any>>;
 }
 
 export default function AdminPanel({
@@ -42,9 +49,17 @@ export default function AdminPanel({
   setTracks,
   visibleSections,
   setVisibleSections,
+  services,
+  setServices,
+  testimonials,
+  setTestimonials,
+  theme,
+  setTheme,
 }: AdminPanelProps) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('');
+  const [isLoadingAuth, setIsLoadingAuth] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -56,7 +71,65 @@ export default function AdminPanel({
     }, 3000);
   };
 
-  const [activeTab, setActiveTab] = useState<'projects' | 'timeline' | 'skills' | 'achievements' | 'profile' | 'socials' | 'messages' | 'about_matrix' | 'music' | 'sections'>('projects');
+  const [activeTab, setActiveTab] = useState<'projects' | 'timeline' | 'skills' | 'achievements' | 'services' | 'testimonials' | 'theme_settings' | 'profile' | 'socials' | 'messages' | 'about_matrix' | 'music' | 'sections'>('projects');
+  const [isUploading, setIsUploading] = useState(false);
+
+  // Services, Testimonials, and Theme Settings states
+  const [serviceForm, setServiceForm] = useState<Partial<Service>>({
+    id: '',
+    title: '',
+    description: '',
+    iconName: 'Brain'
+  });
+
+  const [testimonialForm, setTestimonialForm] = useState<Partial<Testimonial>>({
+    id: '',
+    name: '',
+    role: '',
+    company: '',
+    content: '',
+    avatarUrl: ''
+  });
+
+  const [themeForm, setThemeForm] = useState({
+    primaryColor: theme?.primaryColor || '#00E5FF',
+    secondaryColor: theme?.secondaryColor || '#8B5CF6',
+    accentColor: theme?.accentColor || '#FF3CAC',
+    background: theme?.background || '#03030c',
+    themeName: theme?.themeName || 'Cyber Cyan'
+  });
+
+  useEffect(() => {
+    if (theme) {
+      setThemeForm({
+        primaryColor: theme.primaryColor || '#00E5FF',
+        secondaryColor: theme.secondaryColor || '#8B5CF6',
+        accentColor: theme.accentColor || '#FF3CAC',
+        background: theme.background || '#03030c',
+        themeName: theme.themeName || 'Cyber Cyan'
+      });
+    }
+  }, [theme]);
+
+  // Firebase auth state subscription
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (currentUser) {
+        const adminEmail = 'schollerbites@gmail.com';
+        const isUserAdmin = currentUser.email === adminEmail || currentUser.email === 'admin@aaravmalik.com' || currentUser.email === 'aarav@adminportfolio';
+        if (isUserAdmin) {
+          setIsAuthenticated(true);
+          setErrorMsg('');
+        } else {
+          setIsAuthenticated(false);
+          setErrorMsg('ACCESS DENIED: ' + currentUser.email + ' IS NOT AN AUTHORIZED PORTFOLIO ADMIN.');
+        }
+      } else {
+        setIsAuthenticated(false);
+      }
+    });
+    return unsubscribe;
+  }, []);
 
   // Track Form State
   const [trackForm, setTrackForm] = useState<Partial<Track>>({
@@ -257,54 +330,76 @@ export default function AdminPanel({
 
   const [inputTagString, setInputTagString] = useState('');
 
-  const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setProjectForm((prev) => ({ ...prev, image: reader.result as string }));
-    };
-    reader.readAsDataURL(file);
+    setIsUploading(true);
+    showToast('UPLOADING THUMBNAIL TO STORAGE...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'projects');
+      setProjectForm((prev) => ({ ...prev, image: url }));
+      showToast('THUMBNAIL DEPLOYED TO STORAGE.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
-  const handleAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setProjectForm((prev) => ({ ...prev, audioUrl: reader.result as string }));
-    };
-    reader.readAsDataURL(file);
+    setIsUploading(true);
+    showToast('UPLOADING AUDIO NODE TO STORAGE...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'audio');
+      setProjectForm((prev) => ({ ...prev, audioUrl: url }));
+      showToast('AUDIO NODE DEPLOYED.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
-  const handleDeliverableFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDeliverableFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
+    setIsUploading(true);
+    showToast('UPLOADING PRODUCT DELIVERABLE...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'deliverables');
       setProjectForm((prev) => ({ 
         ...prev, 
-        fileUrl: reader.result as string,
+        fileUrl: url,
         fileName: file.name
       }));
-      showToast('PRODUCT DELIVERABLE BUFFERED SUCCESSFULLY', 'success');
-    };
-    reader.readAsDataURL(file);
+      showToast('DELIVERABLE DEPLOYED SUCCESSFULLY', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   // Profile Photo Upload Handlers
-  const handleProfilePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleProfilePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setProfileForm((prev) => ({ ...prev, avatarUrl: reader.result as string }));
-      showToast('PROFILE PHOTO BUFFERED SUCCESSFULLY', 'success');
-    };
-    reader.readAsDataURL(file);
+    setIsUploading(true);
+    showToast('UPLOADING PROFILE PHOTO...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'profile');
+      setProfileForm((prev) => ({ ...prev, avatarUrl: url }));
+      showToast('PROFILE PHOTO DEPLOYED.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
-  const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     
@@ -320,49 +415,69 @@ export default function AdminPanel({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
+    setIsUploading(true);
+    showToast('UPLOADING RESUME NODE...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'documents');
       setProfileForm((prev) => ({ 
         ...prev, 
-        resumeUrl: reader.result as string,
+        resumeUrl: url,
         resumeFileName: file.name
       }));
-      showToast('RESUME FILE BUFFERED. CLICK SYNCHRONIZE TO DEPLOY.', 'success');
-    };
-    reader.readAsDataURL(file);
+      showToast('RESUME FILE DEPLOYED TO STORAGE.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setProfileForm((prev) => ({ ...prev, logoUrl: reader.result as string }));
-      showToast('APP LOGO BUFFERED. CLICK SYNCHRONIZE TO DEPLOY.', 'success');
-    };
-    reader.readAsDataURL(file);
+    setIsUploading(true);
+    showToast('UPLOADING LOGO...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'brand');
+      setProfileForm((prev) => ({ ...prev, logoUrl: url }));
+      showToast('LOGO DEPLOYED TO STORAGE.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
-  const handleTimelineLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTimelineLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setTimelineForm((prev) => ({ ...prev, logoUrl: reader.result as string }));
-      showToast('TIMELINE LOGO BUFFERED.', 'success');
-    };
-    reader.readAsDataURL(file);
+    setIsUploading(true);
+    showToast('UPLOADING TIMELINE LOGO...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'timeline');
+      setTimelineForm((prev) => ({ ...prev, logoUrl: url }));
+      showToast('TIMELINE LOGO DEPLOYED.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
-  const handleAchievementImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAchievementImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setAchievementForm((prev) => ({ ...prev, imageUrl: reader.result as string }));
-      showToast('ACHIEVEMENT IMAGE BUFFERED.', 'success');
-    };
-    reader.readAsDataURL(file);
+    setIsUploading(true);
+    showToast('UPLOADING ACHIEVEMENT IMAGE...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'achievements');
+      setAchievementForm((prev) => ({ ...prev, imageUrl: url }));
+      showToast('ACHIEVEMENT IMAGE DEPLOYED.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleSaveAboutMatrix = async (e: React.FormEvent) => {
@@ -427,15 +542,42 @@ export default function AdminPanel({
     }
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === 'aarav@adminportfolio') {
-      setIsAuthenticated(true);
-      setErrorMsg('');
+    setIsLoadingAuth(true);
+    setErrorMsg('');
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
       showToast('ACCESS GRANTED. CREATIVE CONTROL ENGAGED.', 'success');
-    } else {
-      setErrorMsg('UNAUTHORIZED INTERACTION DETECTED. INVALID ACCESS KEY.');
+    } catch (err: any) {
+      setErrorMsg('UNAUTHORIZED INTERACTION DETECTED. INVALID EMAIL OR ACCESS KEY.');
       showToast('HANDSHAKE AUTHENTICATION FAILED.', 'error');
+    } finally {
+      setIsLoadingAuth(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setIsLoadingAuth(true);
+    setErrorMsg('');
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      showToast('GOOGLE AUTH HANDSHAKE COMPLETED.', 'success');
+    } catch (err: any) {
+      setErrorMsg(`GOOGLE AUTH FAILED: ${err.message || err}`);
+      showToast('HANDSHAKE FAILED.', 'error');
+    } finally {
+      setIsLoadingAuth(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      setIsAuthenticated(false);
+      showToast('SESSION TERMINATED.', 'success');
+    } catch (err: any) {
+      showToast('LOGOUT FAILED.', 'error');
     }
   };
 
@@ -669,15 +811,86 @@ export default function AdminPanel({
     }
   };
 
-  const handleTrackAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTrackAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setTrackForm((prev: Partial<Track>) => ({ ...prev, url: reader.result as string }));
-      showToast('AUDIO NODE BUFFERED.', 'success');
+    setIsUploading(true);
+    showToast('UPLOADING AUDIO NODE...', 'success');
+    try {
+      const url = await uploadFileToStorage(file, 'tracks');
+      setTrackForm((prev: Partial<Track>) => ({ ...prev, url }));
+      showToast('AUDIO NODE DEPLOYED TO STORAGE SUCCESSFULLY.', 'success');
+    } catch (err: any) {
+      showToast(`UPLOAD FAILED: ${err.message || err}`, 'error');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleAddService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!serviceForm.title || !serviceForm.description) return;
+    const item = {
+      id: serviceForm.id || `svc-${Date.now()}`,
+      title: serviceForm.title,
+      description: serviceForm.description,
+      iconName: serviceForm.iconName || 'Brain'
     };
-    reader.readAsDataURL(file);
+    try {
+      await saveCollectionItem('services', item);
+      showToast('SERVICE DATA SYNCHRONIZED', 'success');
+      setServiceForm({ id: '', title: '', description: '', iconName: 'Brain' });
+    } catch (err: any) {
+      showToast(`SAVE FAILED: ${err.message || err}`, 'error');
+    }
+  };
+
+  const handleDeleteService = async (id: string) => {
+    try {
+      await deleteCollectionItem('services', id);
+      showToast('SERVICE PURGED', 'success');
+    } catch (err: any) {
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
+  };
+
+  const handleAddTestimonial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testimonialForm.name || !testimonialForm.content) return;
+    const item = {
+      id: testimonialForm.id || `test-${Date.now()}`,
+      name: testimonialForm.name,
+      role: testimonialForm.role || '',
+      company: testimonialForm.company || '',
+      content: testimonialForm.content,
+      avatarUrl: testimonialForm.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150'
+    };
+    try {
+      await saveCollectionItem('testimonials', item);
+      showToast('TESTIMONIAL SYNCHRONIZED', 'success');
+      setTestimonialForm({ id: '', name: '', role: '', company: '', content: '', avatarUrl: '' });
+    } catch (err: any) {
+      showToast(`SAVE FAILED: ${err.message || err}`, 'error');
+    }
+  };
+
+  const handleDeleteTestimonial = async (id: string) => {
+    try {
+      await deleteCollectionItem('testimonials', id);
+      showToast('TESTIMONIAL PURGED', 'success');
+    } catch (err: any) {
+      showToast(`DELETE FAILED: ${err.message || err}`, 'error');
+    }
+  };
+
+  const handleSaveThemeSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await saveDocument('portfolio', 'theme_settings', themeForm);
+      showToast('THEME SETTINGS SAVED & APPLIED!', 'success');
+    } catch (err: any) {
+      showToast(`SAVE FAILED: ${err.message || err}`, 'error');
+    }
   };
 
   const handleAddTrack = async (e: React.FormEvent) => {
@@ -854,18 +1067,46 @@ export default function AdminPanel({
               System Admin Gateway
             </h3>
             <p className="text-xs font-mono text-gray-500 mb-6 uppercase tracking-wider">
-              ENTER PRIVATE ACCESS KEY FOR aarav_portfolio_core
+              AUTHENTICATE PRIVATE NODE ACCESS FOR aarav_portfolio_core
             </p>
+
+            {/* Google Sign In option */}
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={isLoadingAuth}
+              className="w-full py-3 mb-5 bg-white hover:bg-gray-100 text-black font-mono text-xs uppercase tracking-widest font-black rounded-xl hover:shadow-[0_0_15px_rgba(255,255,255,0.3)] cursor-pointer border-none flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+            >
+              <Globe className="w-4 h-4 text-black" />
+              <span>SIGN IN WITH GOOGLE</span>
+            </button>
+
+            <div className="flex items-center gap-3 my-4">
+              <div className="h-px bg-white/10 flex-1"></div>
+              <span className="text-[9px] font-mono text-gray-600 uppercase">OR SECURE KEY</span>
+              <div className="h-px bg-white/10 flex-1"></div>
+            </div>
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="relative">
                 <input
+                  type="email"
+                  placeholder="Admin Email (e.g. schollerbites@gmail.com)"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-4 py-3 bg-[#0a0a20] border border-white/10 rounded-xl text-sm font-mono text-white placeholder-gray-700 focus:outline-none focus:border-[#00E5FF]/50"
+                  required
+                />
+              </div>
+
+              <div className="relative">
+                <input
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter Access Key"
+                  placeholder="Secure Access Key / Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-4 pr-12 py-3 bg-[#0a0a20] border border-white/10 rounded-xl text-sm font-mono text-white placeholder-gray-600 focus:outline-none focus:border-[#00E5FF]/50"
-                  autoFocus
+                  className="w-full pl-4 pr-12 py-3 bg-[#0a0a20] border border-white/10 rounded-xl text-sm font-mono text-white placeholder-gray-700 focus:outline-none focus:border-[#00E5FF]/50"
+                  required
                 />
                 <button
                   type="button"
@@ -877,28 +1118,37 @@ export default function AdminPanel({
               </div>
 
               {errorMsg && (
-                <div className="text-[10px] font-mono text-rose-500 font-bold uppercase tracking-wider">
+                <div className="text-[10px] font-mono text-rose-500 font-bold uppercase tracking-wider leading-relaxed">
                   {errorMsg}
                 </div>
               )}
 
               <button
                 type="submit"
-                className="w-full py-3 bg-gradient-to-r from-[#8B5CF6] to-[#00E5FF] text-white font-mono text-xs uppercase tracking-widest font-black rounded-xl hover:shadow-[0_0_15px_rgba(0,229,255,0.3)] cursor-pointer border-none"
+                disabled={isLoadingAuth}
+                className="w-full py-3 bg-gradient-to-r from-[#8B5CF6] to-[#00E5FF] text-white font-mono text-xs uppercase tracking-widest font-black rounded-xl hover:shadow-[0_0_15px_rgba(0,229,255,0.3)] cursor-pointer border-none disabled:opacity-50"
               >
-                REQUEST HANDSHAKE
+                {isLoadingAuth ? 'VERIFYING ENCRYPTION...' : 'REQUEST SECURE HANDSHAKE'}
               </button>
             </form>
           </div>
         ) : (
           /* Admin Dashboard Dashboard */
           <div>
-            <div className="flex items-center gap-3 mb-6 border-b border-white/10 pb-4">
-              <Database className="w-6 h-6 text-[#00E5FF]" />
-              <div>
-                <h3 className="text-xl font-display font-bold text-white">aarav_portfolio_core // Console</h3>
-                <p className="text-[9px] font-mono text-gray-500 uppercase tracking-widest">LIVE INLINE EDIT ENGINE STATE: ENGAGED</p>
+            <div className="flex items-center justify-between mb-6 border-b border-white/10 pb-4">
+              <div className="flex items-center gap-3">
+                <Database className="w-6 h-6 text-[#00E5FF]" />
+                <div>
+                  <h3 className="text-xl font-display font-bold text-white">aarav_portfolio_core // Console</h3>
+                  <p className="text-[9px] font-mono text-gray-500 uppercase tracking-widest">LIVE INLINE EDIT ENGINE STATE: ENGAGED</p>
+                </div>
               </div>
+              <button
+                onClick={handleLogout}
+                className="px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-lg text-[10px] font-mono uppercase tracking-wider cursor-pointer transition-colors shrink-0"
+              >
+                LOGOUT
+              </button>
             </div>
 
             {/* Collection Tab Switchers */}
@@ -908,6 +1158,9 @@ export default function AdminPanel({
                 { id: 'timeline', label: `Timeline (${timeline.length})` },
                 { id: 'skills', label: `Skills (${skills.length})` },
                 { id: 'achievements', label: `Achievements (${achievements.length})` },
+                { id: 'services', label: `Services (${services?.length || 0})` },
+                { id: 'testimonials', label: `Testimonials (${testimonials?.length || 0})` },
+                { id: 'theme_settings', label: 'Theme Settings' },
                 { id: 'profile', label: 'Profile Bio' },
                 { id: 'about_matrix', label: 'About & Skills Matrix' },
                 { id: 'socials', label: `Socials (${socialLinks.length})` },
@@ -934,7 +1187,7 @@ export default function AdminPanel({
               {/* Form / Operations Column */}
               <div className="md:col-span-7 bg-[#0a0a20] p-5 rounded-2xl border border-white/5">
                 <h4 className="text-xs font-mono text-[#8B5CF6] uppercase font-bold tracking-widest mb-4">
-                  {activeTab === 'profile' ? 'Update Profile Credentials' : activeTab === 'about_matrix' ? 'Edit About Tabs & Skill Matrix' : activeTab === 'socials' ? 'Register New Social Node' : activeTab === 'messages' ? 'System Message Repository' : activeTab === 'sections' ? 'Manage Web Components' : `Add New ${activeTab.slice(0, -1)}`}
+                  {activeTab === 'profile' ? 'Update Profile Credentials' : activeTab === 'about_matrix' ? 'Edit About Tabs & Skill Matrix' : activeTab === 'socials' ? 'Register New Social Node' : activeTab === 'messages' ? 'System Message Repository' : activeTab === 'sections' ? 'Manage Web Components' : activeTab === 'services' ? 'Synchronize Service Node' : activeTab === 'testimonials' ? 'Deploy Testimonial Node' : activeTab === 'theme_settings' ? 'Configure Design Theme Settings' : `Add New ${activeTab.slice(0, -1)}`}
                 </h4>
 
                 {/* PROFILE FORM */}
@@ -2349,6 +2602,231 @@ export default function AdminPanel({
                   </form>
                 )}
 
+                {/* SERVICES FORM */}
+                {activeTab === 'services' && (
+                  <form onSubmit={handleAddService} className="space-y-4">
+                    <div>
+                      <label className="text-[10px] font-mono text-gray-400 uppercase">Service Title</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Full-Stack Web Development"
+                        value={serviceForm.title}
+                        onChange={(e) => setServiceForm({ ...serviceForm, title: e.target.value })}
+                        className="w-full mt-1 p-2 bg-slate-950/80 border border-white/5 rounded-lg text-xs text-white font-mono focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-gray-400 uppercase">Service Description</label>
+                      <textarea
+                        required
+                        rows={3}
+                        placeholder="Detail the stack, approach, and deliverables..."
+                        value={serviceForm.description}
+                        onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
+                        className="w-full mt-1 p-2 bg-slate-950/80 border border-white/5 rounded-lg text-xs text-white font-mono focus:outline-none resize-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-gray-400 uppercase">Icon Node</label>
+                      <select
+                        value={serviceForm.iconName}
+                        onChange={(e) => setServiceForm({ ...serviceForm, iconName: e.target.value })}
+                        className="w-full mt-1 p-2 bg-slate-950/80 border border-white/5 rounded-lg text-xs text-white font-mono focus:outline-none"
+                      >
+                        <option value="Brain">Brain (AI / Logic)</option>
+                        <option value="Code">Code (Development)</option>
+                        <option value="Palette">Palette (UX/UI Design)</option>
+                        <option value="Music">Music (Audio Synth)</option>
+                        <option value="Globe">Globe (Cloud / Deployment)</option>
+                        <option value="Server">Server (Backend Systems)</option>
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 bg-[#00E5FF]/10 hover:bg-[#00E5FF]/20 border border-[#00E5FF]/35 text-[#00E5FF] font-mono text-xs uppercase font-bold rounded-lg cursor-pointer transition-colors"
+                    >
+                      <Save className="w-3.5 h-3.5 inline mr-1" /> Deploy Service Node
+                    </button>
+                  </form>
+                )}
+
+                {/* TESTIMONIALS FORM */}
+                {activeTab === 'testimonials' && (
+                  <form onSubmit={handleAddTestimonial} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-[10px] font-mono text-gray-400 uppercase">Client Name</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. John Doe"
+                          value={testimonialForm.name}
+                          onChange={(e) => setTestimonialForm({ ...testimonialForm, name: e.target.value })}
+                          className="w-full mt-1 p-2 bg-slate-950/80 border border-white/5 rounded-lg text-xs text-white font-mono focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-mono text-gray-400 uppercase">Client Role/Company</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Founder, CEO"
+                          value={testimonialForm.role}
+                          onChange={(e) => setTestimonialForm({ ...testimonialForm, role: e.target.value })}
+                          className="w-full mt-1 p-2 bg-slate-950/80 border border-white/5 rounded-lg text-xs text-white font-mono focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-gray-400 uppercase">Content / Review</label>
+                      <textarea
+                        required
+                        rows={3}
+                        placeholder="Type clients feedback..."
+                        value={testimonialForm.content}
+                        onChange={(e) => setTestimonialForm({ ...testimonialForm, content: e.target.value })}
+                        className="w-full mt-1 p-2 bg-slate-950/80 border border-white/5 rounded-lg text-xs text-white font-mono focus:outline-none resize-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-gray-400 uppercase">Client Avatar URL (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="Image URL or leave empty for default avatar"
+                        value={testimonialForm.avatarUrl}
+                        onChange={(e) => setTestimonialForm({ ...testimonialForm, avatarUrl: e.target.value })}
+                        className="w-full mt-1 p-2 bg-slate-950/80 border border-white/5 rounded-lg text-xs text-white font-mono focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 bg-[#00E5FF]/10 hover:bg-[#00E5FF]/20 border border-[#00E5FF]/35 text-[#00E5FF] font-mono text-xs uppercase font-bold rounded-lg cursor-pointer transition-colors"
+                    >
+                      <Save className="w-3.5 h-3.5 inline mr-1" /> Deploy Testimonial Node
+                    </button>
+                  </form>
+                )}
+
+                {/* THEME SETTINGS FORM */}
+                {activeTab === 'theme_settings' && (
+                  <form onSubmit={handleSaveThemeSettings} className="space-y-6">
+                    <div className="p-3 bg-slate-950/70 border border-white/5 rounded-xl space-y-4">
+                      <h5 className="text-[10px] font-mono text-[#00E5FF] uppercase font-bold tracking-wider border-b border-white/5 pb-1.5">Preset Theme Configurator</h5>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { themeName: 'Cyber Cyan', primaryColor: '#00E5FF', secondaryColor: '#8B5CF6', accentColor: '#FF3CAC', background: '#03030c' },
+                          { themeName: 'Emerald Matrix', primaryColor: '#10B981', secondaryColor: '#059669', accentColor: '#34D399', background: '#022c22' },
+                          { themeName: 'Sunset Rose', primaryColor: '#F43F5E', secondaryColor: '#F59E0B', accentColor: '#D946EF', background: '#0f050b' },
+                          { themeName: 'Retro Gold', primaryColor: '#EAB308', secondaryColor: '#CA8A04', accentColor: '#FDE047', background: '#110d02' },
+                          { themeName: 'Cosmic Abyss', primaryColor: '#6366F1', secondaryColor: '#4F46E5', accentColor: '#EC4899', background: '#020211' }
+                        ].map((p) => (
+                          <button
+                            key={p.themeName}
+                            type="button"
+                            onClick={() => setThemeForm(p)}
+                            className="p-2 text-[10px] font-mono text-left bg-white/5 hover:bg-white/10 rounded-lg border border-white/5 flex items-center justify-between cursor-pointer transition-colors"
+                          >
+                            <span>{p.themeName}</span>
+                            <div className="flex gap-0.5">
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.primaryColor }}></span>
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.secondaryColor }}></span>
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.background }}></span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-slate-950/70 border border-white/5 rounded-xl space-y-3">
+                      <h5 className="text-[10px] font-mono text-[#8B5CF6] uppercase font-bold tracking-wider border-b border-white/5 pb-1.5">Manual Hex Customization</h5>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-[10px] font-mono text-gray-400 uppercase">Primary Color</label>
+                          <div className="flex items-center gap-2 mt-1">
+                            <input
+                              type="color"
+                              value={themeForm.primaryColor}
+                              onChange={(e) => setThemeForm({ ...themeForm, primaryColor: e.target.value })}
+                              className="w-8 h-8 rounded border-none bg-transparent cursor-pointer"
+                            />
+                            <input
+                              type="text"
+                              required
+                              value={themeForm.primaryColor}
+                              onChange={(e) => setThemeForm({ ...themeForm, primaryColor: e.target.value })}
+                              className="flex-1 p-1 bg-slate-900 border border-white/5 rounded text-xs text-white font-mono uppercase"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-mono text-gray-400 uppercase">Secondary Color</label>
+                          <div className="flex items-center gap-2 mt-1">
+                            <input
+                              type="color"
+                              value={themeForm.secondaryColor}
+                              onChange={(e) => setThemeForm({ ...themeForm, secondaryColor: e.target.value })}
+                              className="w-8 h-8 rounded border-none bg-transparent cursor-pointer"
+                            />
+                            <input
+                              type="text"
+                              required
+                              value={themeForm.secondaryColor}
+                              onChange={(e) => setThemeForm({ ...themeForm, secondaryColor: e.target.value })}
+                              className="flex-1 p-1 bg-slate-900 border border-white/5 rounded text-xs text-white font-mono uppercase"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-[10px] font-mono text-gray-400 uppercase">Accent / Glow</label>
+                          <div className="flex items-center gap-2 mt-1">
+                            <input
+                              type="color"
+                              value={themeForm.accentColor}
+                              onChange={(e) => setThemeForm({ ...themeForm, accentColor: e.target.value })}
+                              className="w-8 h-8 rounded border-none bg-transparent cursor-pointer"
+                            />
+                            <input
+                              type="text"
+                              required
+                              value={themeForm.accentColor}
+                              onChange={(e) => setThemeForm({ ...themeForm, accentColor: e.target.value })}
+                              className="flex-1 p-1 bg-slate-900 border border-white/5 rounded text-xs text-white font-mono uppercase"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-mono text-gray-400 uppercase">Background Tone</label>
+                          <div className="flex items-center gap-2 mt-1">
+                            <input
+                              type="color"
+                              value={themeForm.background}
+                              onChange={(e) => setThemeForm({ ...themeForm, background: e.target.value })}
+                              className="w-8 h-8 rounded border-none bg-transparent cursor-pointer"
+                            />
+                            <input
+                              type="text"
+                              required
+                              value={themeForm.background}
+                              onChange={(e) => setThemeForm({ ...themeForm, background: e.target.value })}
+                              className="flex-1 p-1 bg-slate-900 border border-white/5 rounded text-xs text-white font-mono uppercase"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 bg-[#8B5CF6]/25 hover:bg-[#8B5CF6]/40 border border-[#8B5CF6]/50 text-white font-mono text-xs uppercase font-bold rounded-lg cursor-pointer transition-colors"
+                    >
+                      <Save className="w-3.5 h-3.5 inline mr-1" /> Deploy Theme Settings
+                    </button>
+                  </form>
+                )}
+
               </div>
 
               {/* Items List Column */}
@@ -2540,6 +3018,105 @@ export default function AdminPanel({
                   </div>
                 )}
 
+                {/* SERVICES LIST */}
+                {activeTab === 'services' && (
+                  <div className="space-y-2">
+                    {(services || []).map((s) => (
+                      <div key={s.id} className="p-2.5 bg-white/5 rounded-lg flex items-center justify-between gap-3 border border-white/5 hover:border-white/10 transition-colors">
+                        <div className="truncate">
+                          <div className="text-xs font-display font-bold text-white truncate">{s.title}</div>
+                          <div className="text-[9px] font-mono text-[#00E5FF] uppercase mt-0.5">{s.iconName} Service Node</div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setServiceForm(s)}
+                            className="p-1 text-gray-500 hover:text-[#00E5FF] hover:bg-[#00E5FF]/10 rounded-md cursor-pointer shrink-0 transition-colors border-none"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteService(s.id)}
+                            className="p-1 text-gray-500 hover:text-rose-400 hover:bg-rose-500/15 rounded-md cursor-pointer shrink-0 transition-colors border-none"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* TESTIMONIALS LIST */}
+                {activeTab === 'testimonials' && (
+                  <div className="space-y-2">
+                    {(testimonials || []).map((t) => (
+                      <div key={t.id} className="p-2.5 bg-white/5 rounded-lg flex items-center justify-between gap-3 border border-white/5 hover:border-white/10 transition-colors">
+                        <div className="truncate">
+                          <div className="text-xs font-display font-bold text-white truncate">{t.name}</div>
+                          <div className="text-[9px] font-mono text-gray-400 uppercase mt-0.5">{t.role} // {t.company}</div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setTestimonialForm(t)}
+                            className="p-1 text-gray-500 hover:text-[#00E5FF] hover:bg-[#00E5FF]/10 rounded-md cursor-pointer shrink-0 transition-colors border-none"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteTestimonial(t.id)}
+                            className="p-1 text-gray-500 hover:text-rose-400 hover:bg-rose-500/15 rounded-md cursor-pointer shrink-0 transition-colors border-none"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* THEME SETTINGS PREVIEW */}
+                {activeTab === 'theme_settings' && (
+                  <div className="p-4 bg-white/5 border border-white/5 rounded-xl space-y-4 font-mono text-[10px] text-gray-400">
+                    <div className="text-gray-500 uppercase pb-1 border-b border-white/5 font-bold tracking-widest text-[9px] text-[#8B5CF6]">
+                      Live Color Tokens Map
+                    </div>
+                    <div className="space-y-2.5">
+                      <div className="flex justify-between items-center">
+                        <span>Theme ID Name:</span>
+                        <span className="text-white font-bold">{themeForm.themeName}</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span>Primary Color:</span>
+                        <div className="flex items-center gap-1.5 text-white">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: themeForm.primaryColor }}></span>
+                          <span>{themeForm.primaryColor}</span>
+                        </div>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span>Secondary Color:</span>
+                        <div className="flex items-center gap-1.5 text-white">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: themeForm.secondaryColor }}></span>
+                          <span>{themeForm.secondaryColor}</span>
+                        </div>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span>Glow / Accent:</span>
+                        <div className="flex items-center gap-1.5 text-white">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: themeForm.accentColor }}></span>
+                          <span>{themeForm.accentColor}</span>
+                        </div>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span>Background Tone:</span>
+                        <div className="flex items-center gap-1.5 text-white">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: themeForm.background }}></span>
+                          <span>{themeForm.background}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* SECTIONS LIST */}
                 {activeTab === 'sections' && (
                   <div className="space-y-2.5">
@@ -2551,11 +3128,13 @@ export default function AdminPanel({
                         { key: 'hero', label: '1. HERO HEADER' },
                         { key: 'about', label: '2. ABOUT DISCOVERY' },
                         { key: 'skills', label: '3. SKILLS ENGINE' },
-                        { key: 'projects', label: '4. PROJECTS GALLERY' },
-                        { key: 'timeline', label: '5. TIMELINE ARCHIVE' },
-                        { key: 'achievements', label: '6. HONORS PANEL' },
-                        { key: 'contact', label: '7. CONTACT FORM' },
-                        { key: 'musicPlayer', label: '8. BACKGROUND AUDIO' }
+                        { key: 'services', label: '4. SERVICE PORTS' },
+                        { key: 'projects', label: '5. PROJECTS GALLERY' },
+                        { key: 'testimonials', label: '6. CLIENT ENDORSEMENTS' },
+                        { key: 'timeline', label: '7. TIMELINE ARCHIVE' },
+                        { key: 'achievements', label: '8. HONORS PANEL' },
+                        { key: 'contact', label: '9. CONTACT FORM' },
+                        { key: 'musicPlayer', label: '10. BACKGROUND AUDIO' }
                       ].map((item) => (
                         <div key={item.key} className="flex items-center justify-between">
                           <span className={visibleSections[item.key] ? 'text-white font-bold' : 'text-gray-600 line-through'}>

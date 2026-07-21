@@ -13,7 +13,9 @@ import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import About from './components/About';
 import Skills from './components/Skills';
+import Services from './components/Services';
 import Projects from './components/Projects';
+import Testimonials from './components/Testimonials';
 import Timeline from './components/Timeline';
 import Achievements from './components/Achievements';
 import Contact from './components/Contact';
@@ -25,7 +27,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
-  // Dynamic Portfolio States with Firestore subscriptions (initializing from localStorage if available)
+  // Dynamic Portfolio States with Firestore subscriptions
   const [projects, setProjects] = useState<Project[]>(() => {
     try {
       const saved = localStorage.getItem('aarav_projects');
@@ -105,13 +107,49 @@ export default function App() {
     }
   });
 
+  const [services, setServices] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_services');
+      return saved ? JSON.parse(saved) : portfolioData.services;
+    } catch {
+      return portfolioData.services;
+    }
+  });
+
+  const [testimonials, setTestimonials] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_testimonials');
+      return saved ? JSON.parse(saved) : portfolioData.testimonials;
+    } catch {
+      return portfolioData.testimonials;
+    }
+  });
+
+  const [themeSettings, setThemeSettings] = useState<any>(() => {
+    const defaultTheme = {
+      themeName: 'Cyber Cyan',
+      primaryColor: '#00E5FF',
+      secondaryColor: '#8B5CF6',
+      accentColor: '#FF3CAC',
+      background: '#03030c'
+    };
+    try {
+      const saved = localStorage.getItem('aarav_theme_settings');
+      return saved ? JSON.parse(saved) : defaultTheme;
+    } catch {
+      return defaultTheme;
+    }
+  });
+
   // Page sections visibility
   const [visibleSections, setVisibleSections] = useState(() => {
     const defaultVisibleSections = {
       hero: true,
       about: true,
       skills: true,
+      services: true,
       projects: true,
+      testimonials: true,
       timeline: true,
       achievements: true,
       contact: true,
@@ -144,16 +182,17 @@ export default function App() {
       }
     ];
 
-    // Get initial seeding data from state/localStorage to prevent resetting Firestore to defaults
     const getInitialSeedingData = () => {
       let pi = portfolioData.personalInfo;
-      let vs = { hero: true, about: true, skills: true, projects: true, timeline: true, achievements: true, contact: true, musicPlayer: true };
+      let vs = { hero: true, about: true, skills: true, services: true, projects: true, testimonials: true, timeline: true, achievements: true, contact: true, musicPlayer: true };
       let sl = portfolioData.socialLinks;
       let pr = portfolioData.projects;
       let tl = portfolioData.timeline;
       let sk = portfolioData.skills;
       let ac = portfolioData.achievements;
       let tr = defaultTracks;
+      let svc = portfolioData.services;
+      let tst = portfolioData.testimonials;
 
       try {
         const savedPi = localStorage.getItem('aarav_personalInfo');
@@ -179,11 +218,17 @@ export default function App() {
 
         const savedTr = localStorage.getItem('aarav_tracks');
         if (savedTr) tr = JSON.parse(savedTr);
+
+        const savedSvc = localStorage.getItem('aarav_services');
+        if (savedSvc) svc = JSON.parse(savedSvc);
+
+        const savedTst = localStorage.getItem('aarav_testimonials');
+        if (savedTst) tst = JSON.parse(savedTst);
       } catch (e) {
         console.error('Error loading initial values for Firestore seeding', e);
       }
 
-      return { pi, vs, sl, pr, tl, sk, ac, tr };
+      return { pi, vs, sl, pr, tl, sk, ac, tr, svc, tst };
     };
 
     const initial = getInitialSeedingData();
@@ -252,6 +297,37 @@ export default function App() {
       }
     });
 
+    // 9. Sync services
+    const unsubServices = syncCollection('services', initial.svc, (data) => {
+      if (data) {
+        setServices(data);
+        localStorage.setItem('aarav_services', JSON.stringify(data));
+      }
+    });
+
+    // 10. Sync testimonials
+    const unsubTestimonials = syncCollection('testimonials', initial.tst, (data) => {
+      if (data) {
+        setTestimonials(data);
+        localStorage.setItem('aarav_testimonials', JSON.stringify(data));
+      }
+    });
+
+    // 11. Sync theme settings
+    const defaultTheme = {
+      themeName: 'Cyber Cyan',
+      primaryColor: '#00E5FF',
+      secondaryColor: '#8B5CF6',
+      accentColor: '#FF3CAC',
+      background: '#03030c'
+    };
+    const unsubThemeSettings = syncDocument('portfolio', 'theme_settings', defaultTheme, (data) => {
+      if (data) {
+        setThemeSettings(data);
+        localStorage.setItem('aarav_theme_settings', JSON.stringify(data));
+      }
+    });
+
     // Cleanup subscriptions on unmount
     return () => {
       unsubPersonalInfo();
@@ -262,11 +338,71 @@ export default function App() {
       unsubSkills();
       unsubAchievements();
       unsubTracks();
+      unsubServices();
+      unsubTestimonials();
+      unsubThemeSettings();
     };
   }, []);
 
+  const pColor = themeSettings?.primaryColor || '#00E5FF';
+  const sColor = themeSettings?.secondaryColor || '#8B5CF6';
+  const aColor = themeSettings?.accentColor || '#FF3CAC';
+  const bColor = themeSettings?.background || '#03030c';
+
   return (
     <>
+      {/* Dynamic Style Injection for live multi-device Theme CMS syncing */}
+      <style>{`
+        :root {
+          --primary: ${pColor};
+          --secondary: ${sColor};
+          --accent: ${aColor};
+          --background: ${bColor};
+        }
+        
+        body {
+          background-color: ${bColor} !important;
+        }
+
+        /* Override hardcoded cyan text and backgrounds dynamically */
+        .text-\[\#00E5FF\] { color: ${pColor} !important; }
+        .text-\[\#8B5CF6\] { color: ${sColor} !important; }
+        .text-\[\#FF3CAC\] { color: ${aColor} !important; }
+        
+        .bg-\[\#03030c\] { background-color: ${bColor} !important; }
+        .bg-\[\#070718\]\/90 { background-color: ${bColor}ee !important; }
+        .bg-slate-950\/80 { background-color: ${bColor}cc !important; }
+        .bg-slate-950\/70 { background-color: ${bColor}b3 !important; }
+        
+        .bg-\[\#00E5FF\] { background-color: ${pColor} !important; }
+        .bg-\[\#8B5CF6\] { background-color: ${sColor} !important; }
+        
+        .border-\[\#00E5FF\] { border-color: ${pColor} !important; }
+        .border-\[\#8B5CF6\] { border-color: ${sColor} !important; }
+        .border-\[\#00E5FF\]\/30 { border-color: ${pColor}4d !important; }
+        .border-\[\#00E5FF\]\/40 { border-color: ${pColor}66 !important; }
+        .border-\[\#00E5FF\]\/35 { border-color: ${pColor}59 !important; }
+        .border-\[\#00E5FF\]\/50 { border-color: ${pColor}80 !important; }
+        
+        .from-\[\#00E5FF\] { --tw-gradient-from: ${pColor} !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(0, 229, 255, 0)) !important; }
+        .to-\[\#8B5CF6\] { --tw-gradient-to: ${sColor} !important; }
+        .via-\[\#8B5CF6\] { --tw-gradient-to: ${sColor} !important; --tw-gradient-stops: var(--tw-gradient-from), ${sColor}, var(--tw-gradient-to, rgba(139, 92, 246, 0)) !important; }
+        .from-\[\#8B5CF6\] { --tw-gradient-from: ${sColor} !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(139, 92, 246, 0)) !important; }
+        .to-\[\#FF3CAC\] { --tw-gradient-to: ${aColor} !important; }
+        .to-\[\#00E5FF\] { --tw-gradient-to: ${pColor} !important; }
+        .via-\[\#FF3CAC\] { --tw-gradient-stops: var(--tw-gradient-from), ${aColor}, var(--tw-gradient-to, rgba(255, 60, 172, 0)) !important; }
+        
+        /* Scrollbar override */
+        ::-webkit-scrollbar-track { background: ${bColor} !important; }
+        ::-webkit-scrollbar-thumb { background: ${sColor}33 !important; }
+        ::-webkit-scrollbar-thumb:hover { background: ${pColor} !important; }
+        
+        /* Glowing classes */
+        .text-glow-cyan { text-shadow: 0 0 10px ${pColor}80 !important; }
+        .text-glow-purple { text-shadow: 0 0 10px ${sColor}80 !important; }
+        .border-glow-cyan { box-shadow: 0 0 15px ${pColor}40 !important; }
+      `}</style>
+
       {/* Loading Sequence */}
       <AnimatePresence mode="wait">
         {isLoading && (
@@ -296,7 +432,9 @@ export default function App() {
           {visibleSections.hero && <Hero personalInfo={personalInfo} />}
           {visibleSections.about && <About personalInfo={personalInfo} />}
           {visibleSections.skills && <Skills skills={skills} personalInfo={personalInfo} />}
+          {visibleSections.services && <Services services={services} />}
           {visibleSections.projects && <Projects projects={projects} />}
+          {visibleSections.testimonials && <Testimonials testimonials={testimonials} />}
           {visibleSections.timeline && <Timeline items={timeline} />}
           {visibleSections.achievements && <Achievements achievements={achievements} />}
           {visibleSections.contact && <Contact />}
@@ -327,6 +465,12 @@ export default function App() {
               setTracks={setTracks}
               visibleSections={visibleSections}
               setVisibleSections={setVisibleSections}
+              services={services}
+              setServices={setServices}
+              testimonials={testimonials}
+              setTestimonials={setTestimonials}
+              theme={themeSettings}
+              setTheme={setThemeSettings}
             />
           )}
         </AnimatePresence>

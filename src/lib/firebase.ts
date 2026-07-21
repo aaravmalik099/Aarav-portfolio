@@ -15,6 +15,8 @@ import {
   orderBy,
   serverTimestamp
 } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase safely
@@ -38,6 +40,8 @@ try {
 }
 
 export const db = dbInstance;
+export const auth = getAuth(app);
+export const storage = getStorage(app);
 
 export enum OperationType {
   CREATE = 'create',
@@ -62,8 +66,8 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: null,
-      email: null,
+      userId: auth.currentUser?.uid || null,
+      email: auth.currentUser?.email || null,
     },
     operationType,
     path
@@ -209,5 +213,26 @@ export async function addMessage(message: { name: string; email: string; message
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'messages');
+  }
+}
+
+/**
+ * Uploads a file to Firebase Storage.
+ * If Storage is not enabled or fails, falls back to base64 encoding gracefully.
+ */
+export async function uploadFileToStorage(file: File, folder: string): Promise<string> {
+  try {
+    const fileRef = ref(storage, `${folder}/${Date.now()}_${file.name}`);
+    const snapshot = await uploadBytes(fileRef, file);
+    const downloadUrl = await getDownloadURL(snapshot.ref);
+    return downloadUrl;
+  } catch (error) {
+    console.warn('Firebase Storage upload failed or not provisioned, falling back to FileReader base64:', error);
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = () => reject(new Error('Failed to read file as Base64.'));
+      reader.readAsDataURL(file);
+    });
   }
 }
