@@ -25,77 +25,62 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
-  // Dynamic Portfolio States with Firestore subscriptions
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [timeline, setTimeline] = useState<TimelineItem[]>([]);
-  const [skills, setSkills] = useState<Skill[]>([]);
-  const [achievements, setAchievements] = useState<Achievement[]>([]);
-  const [personalInfo, setPersonalInfo] = useState<any>(portfolioData.personalInfo);
-  const [socialLinks, setSocialLinks] = useState<SocialLink[]>(portfolioData.socialLinks);
-  const [tracks, setTracks] = useState<Track[]>([]);
-
-  // Page sections visibility
-  const [visibleSections, setVisibleSections] = useState({
-    hero: true,
-    about: true,
-    skills: true,
-    projects: true,
-    timeline: true,
-    achievements: true,
-    contact: true,
-    musicPlayer: true
+  // Dynamic Portfolio States with Firestore subscriptions (initializing from localStorage if available)
+  const [projects, setProjects] = useState<Project[]>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_projects');
+      return saved ? JSON.parse(saved) : portfolioData.projects;
+    } catch {
+      return portfolioData.projects;
+    }
   });
 
-  // Initialize data on mount using Firebase Firestore subscriptions
-  useEffect(() => {
-    // 1. Sync personalInfo
-    const unsubPersonalInfo = syncDocument('portfolio', 'personal_info', portfolioData.personalInfo, (data) => {
-      setPersonalInfo(data);
-    });
+  const [timeline, setTimeline] = useState<TimelineItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_timeline');
+      return saved ? JSON.parse(saved) : portfolioData.timeline;
+    } catch {
+      return portfolioData.timeline;
+    }
+  });
 
-    // 2. Sync visibleSections
-    const defaultVisibleSections = {
-      hero: true,
-      about: true,
-      skills: true,
-      projects: true,
-      timeline: true,
-      achievements: true,
-      contact: true,
-      musicPlayer: true
-    };
-    const unsubVisibleSections = syncDocument('portfolio', 'visible_sections', defaultVisibleSections, (data) => {
-      setVisibleSections(data);
-    });
+  const [skills, setSkills] = useState<Skill[]>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_skills');
+      return saved ? JSON.parse(saved) : portfolioData.skills;
+    } catch {
+      return portfolioData.skills;
+    }
+  });
 
-    // 3. Sync socialLinks
-    const unsubSocialLinks = syncDocument('portfolio', 'social_links', { list: portfolioData.socialLinks }, (data) => {
-      if (data && data.list) {
-        setSocialLinks(data.list);
-      }
-    });
+  const [achievements, setAchievements] = useState<Achievement[]>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_achievements');
+      return saved ? JSON.parse(saved) : portfolioData.achievements;
+    } catch {
+      return portfolioData.achievements;
+    }
+  });
 
-    // 4. Sync projects
-    const unsubProjects = syncCollection('projects', portfolioData.projects, (data) => {
-      setProjects(data);
-    });
+  const [personalInfo, setPersonalInfo] = useState<any>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_personalInfo');
+      return saved ? JSON.parse(saved) : portfolioData.personalInfo;
+    } catch {
+      return portfolioData.personalInfo;
+    }
+  });
 
-    // 5. Sync timeline
-    const unsubTimeline = syncCollection('timeline', portfolioData.timeline, (data) => {
-      setTimeline(data);
-    });
+  const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() => {
+    try {
+      const saved = localStorage.getItem('aarav_socialLinks');
+      return saved ? JSON.parse(saved) : portfolioData.socialLinks;
+    } catch {
+      return portfolioData.socialLinks;
+    }
+  });
 
-    // 6. Sync skills
-    const unsubSkills = syncCollection('skills', portfolioData.skills, (data) => {
-      setSkills(data);
-    });
-
-    // 7. Sync achievements
-    const unsubAchievements = syncCollection('achievements', portfolioData.achievements, (data) => {
-      setAchievements(data);
-    });
-
-    // 8. Sync tracks
+  const [tracks, setTracks] = useState<Track[]>(() => {
     const defaultTracks = [
       {
         id: 'track-1',
@@ -112,8 +97,159 @@ export default function App() {
         duration: '7:05'
       }
     ];
-    const unsubTracks = syncCollection('tracks', defaultTracks, (data) => {
-      setTracks(data);
+    try {
+      const saved = localStorage.getItem('aarav_tracks');
+      return saved ? JSON.parse(saved) : defaultTracks;
+    } catch {
+      return defaultTracks;
+    }
+  });
+
+  // Page sections visibility
+  const [visibleSections, setVisibleSections] = useState(() => {
+    const defaultVisibleSections = {
+      hero: true,
+      about: true,
+      skills: true,
+      projects: true,
+      timeline: true,
+      achievements: true,
+      contact: true,
+      musicPlayer: true
+    };
+    try {
+      const saved = localStorage.getItem('aarav_visible_sections');
+      return saved ? JSON.parse(saved) : defaultVisibleSections;
+    } catch {
+      return defaultVisibleSections;
+    }
+  });
+
+  // Initialize data on mount using Firebase Firestore subscriptions
+  useEffect(() => {
+    const defaultTracks = [
+      {
+        id: 'track-1',
+        title: 'Neon Horizon',
+        artist: 'Aarav Malik (Synthwave Mix)',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+        duration: '6:12'
+      },
+      {
+        id: 'track-2',
+        title: 'Cyber Bloom',
+        artist: 'Aarav Malik (Ambient Chill)',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+        duration: '7:05'
+      }
+    ];
+
+    // Get initial seeding data from state/localStorage to prevent resetting Firestore to defaults
+    const getInitialSeedingData = () => {
+      let pi = portfolioData.personalInfo;
+      let vs = { hero: true, about: true, skills: true, projects: true, timeline: true, achievements: true, contact: true, musicPlayer: true };
+      let sl = portfolioData.socialLinks;
+      let pr = portfolioData.projects;
+      let tl = portfolioData.timeline;
+      let sk = portfolioData.skills;
+      let ac = portfolioData.achievements;
+      let tr = defaultTracks;
+
+      try {
+        const savedPi = localStorage.getItem('aarav_personalInfo');
+        if (savedPi) pi = JSON.parse(savedPi);
+        
+        const savedVs = localStorage.getItem('aarav_visible_sections');
+        if (savedVs) vs = JSON.parse(savedVs);
+
+        const savedSl = localStorage.getItem('aarav_socialLinks');
+        if (savedSl) sl = JSON.parse(savedSl);
+
+        const savedPr = localStorage.getItem('aarav_projects');
+        if (savedPr) pr = JSON.parse(savedPr);
+
+        const savedTl = localStorage.getItem('aarav_timeline');
+        if (savedTl) tl = JSON.parse(savedTl);
+
+        const savedSk = localStorage.getItem('aarav_skills');
+        if (savedSk) sk = JSON.parse(savedSk);
+
+        const savedAc = localStorage.getItem('aarav_achievements');
+        if (savedAc) ac = JSON.parse(savedAc);
+
+        const savedTr = localStorage.getItem('aarav_tracks');
+        if (savedTr) tr = JSON.parse(savedTr);
+      } catch (e) {
+        console.error('Error loading initial values for Firestore seeding', e);
+      }
+
+      return { pi, vs, sl, pr, tl, sk, ac, tr };
+    };
+
+    const initial = getInitialSeedingData();
+
+    // 1. Sync personalInfo
+    const unsubPersonalInfo = syncDocument('portfolio', 'personal_info', initial.pi, (data) => {
+      if (data) {
+        setPersonalInfo(data);
+        localStorage.setItem('aarav_personalInfo', JSON.stringify(data));
+      }
+    });
+
+    // 2. Sync visibleSections
+    const unsubVisibleSections = syncDocument('portfolio', 'visible_sections', initial.vs, (data) => {
+      if (data) {
+        setVisibleSections(data);
+        localStorage.setItem('aarav_visible_sections', JSON.stringify(data));
+      }
+    });
+
+    // 3. Sync socialLinks
+    const unsubSocialLinks = syncDocument('portfolio', 'social_links', { list: initial.sl }, (data) => {
+      if (data && data.list) {
+        setSocialLinks(data.list);
+        localStorage.setItem('aarav_socialLinks', JSON.stringify(data.list));
+      }
+    });
+
+    // 4. Sync projects
+    const unsubProjects = syncCollection('projects', initial.pr, (data) => {
+      if (data) {
+        setProjects(data);
+        localStorage.setItem('aarav_projects', JSON.stringify(data));
+      }
+    });
+
+    // 5. Sync timeline
+    const unsubTimeline = syncCollection('timeline', initial.tl, (data) => {
+      if (data) {
+        setTimeline(data);
+        localStorage.setItem('aarav_timeline', JSON.stringify(data));
+      }
+    });
+
+    // 6. Sync skills
+    const unsubSkills = syncCollection('skills', initial.sk, (data) => {
+      if (data) {
+        setSkills(data);
+        localStorage.setItem('aarav_skills', JSON.stringify(data));
+      }
+    });
+
+    // 7. Sync achievements
+    const unsubAchievements = syncCollection('achievements', initial.ac, (data) => {
+      if (data) {
+        setAchievements(data);
+        localStorage.setItem('aarav_achievements', JSON.stringify(data));
+      }
+    });
+
+    // 8. Sync tracks
+    const unsubTracks = syncCollection('tracks', initial.tr, (data) => {
+      if (data) {
+        setTracks(data);
+        localStorage.setItem('aarav_tracks', JSON.stringify(data));
+      }
     });
 
     // Cleanup subscriptions on unmount
